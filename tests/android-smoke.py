@@ -47,14 +47,16 @@ def nodes():
     return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/photo-smoke.xml")).iter("node"))
 
 
-def tap_label(*labels, tries=5, scroll=False):
+def tap_label(*labels, tries=5, scroll=False, with_metadata=False):
     expected = {label.casefold() for label in labels}
     found = []
     for _ in range(tries):
         for node in nodes():
             captions = [node.get("text", ""), node.get("content-desc", "")]
             found.extend(caption for caption in captions if caption)
-            if not any(caption.casefold() in expected for caption in captions):
+            names = [caption.partition(", ")[0] if with_metadata else caption
+                     for caption in captions]
+            if not any(name.casefold() in expected for name in names):
                 continue
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
             if x2 > x1 and y2 > y1:
@@ -78,9 +80,11 @@ with tempfile.TemporaryDirectory() as directory:
     tap_label("选择照片", tries=8)
     tap_label("Show roots", "Show root list", "Open navigation drawer")
     tap_label("Downloads")
-    tap_label(FIXTURE)
+    tap_label(FIXTURE, with_metadata=True)
     tap_label("压缩照片", scroll=True)
     tap_label("保存 JPG", scroll=True)
+    tap_label("Show roots", "Show root list", "Open navigation drawer")
+    tap_label("Downloads")
     tap_label("Save")
     output = b""
     for _ in range(8):
