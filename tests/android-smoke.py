@@ -59,9 +59,14 @@ def tap_label(*labels, tries=5, scroll=False, with_metadata=False):
             if not any(name.casefold() in expected for name in names):
                 continue
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
-            if x2 > x1 and y2 > y1:
-                adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
-                return
+            if node.get("enabled") != "true" or x2 <= x1 or y2 - y1 < 16:
+                continue
+            point = ((x1 + x2) // 2, (y1 + y2) // 2)
+            if not 40 <= point[1] <= 1220:
+                continue
+            print(f"Tap {labels[0]} at {point}", flush=True)
+            adb("shell", "input", "tap", *map(str, point))
+            return
         if scroll:
             adb("shell", "input", "swipe", "350", "1130", "350", "340", "300")
         time.sleep(1)
@@ -81,7 +86,11 @@ with tempfile.TemporaryDirectory() as directory:
     tap_label("Show roots", "Show root list", "Open navigation drawer")
     tap_label("Downloads")
     tap_label(FIXTURE, with_metadata=True)
+    # The preview pushes the form down. Move its submit button clear of the system bar.
+    time.sleep(1)
+    adb("shell", "input", "swipe", "350", "1100", "350", "315", "400")
     tap_label("压缩照片", scroll=True)
+    time.sleep(1)
     tap_label("保存 JPG", scroll=True)
     tap_label("Show roots", "Show root list", "Open navigation drawer")
     tap_label("Downloads")
