@@ -72,6 +72,8 @@ with tempfile.TemporaryDirectory() as directory:
     adb("shell", "wm", "size", "720x1280")
     adb("shell", "wm", "density", "240")
     adb("push", str(fixture), f"/sdcard/Download/{FIXTURE}")
+    adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+        "-d", f"file:///sdcard/Download/{FIXTURE}")
     adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
     tap_label("选择照片", tries=8)
     tap_label("Show roots", "Show root list", "Open navigation drawer")
