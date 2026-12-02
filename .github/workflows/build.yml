@@ -1,9 +1,11 @@
 name: Build and smoke test
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional draft release to receive the verified Windows package'
+        type: string
 
 permissions:
   contents: read
@@ -68,7 +70,11 @@ jobs:
       - name: Boot emulator and test the app
         run: |
           sudo chown "$(id -u):$(id -g)" /dev/kvm
-          echo no | avdmanager create avd --name photo-smoke --package 'system-images;android-35;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n photo-smoke -k 'system-images;android-35;google_apis;x86_64' \
+            -p "$ANDROID_AVD_HOME/photo-smoke.avd" --device 'pixel_6'
+          test -s "$ANDROID_AVD_HOME/photo-smoke.ini"
           "$ANDROID_HOME/emulator/emulator" -avd photo-smoke -no-window -no-snapshot -no-audio \
             -no-boot-anim -camera-back none -camera-front none -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           trap 'kill "$emulator_pid" 2>/dev/null || true; tail -80 "$RUNNER_TEMP/emulator.log"' EXIT
@@ -81,3 +87,22 @@ jobs:
           adb shell input keyevent 82
           adb install "$RUNNER_TEMP/smoke.apk"
           python3 tests/android-smoke.py
+
+  stage-windows:
+    if: inputs.release_tag != ''
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - name: Upload the checked package to the draft release
+        run: |
+          draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')"
+          test "$draft" = "$GITHUB_SHA"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name windows-x64
+          gh release upload "$RELEASE_TAG" PhotoSizeTool-1.0.0-Windows-x64.zip --repo "$GITHUB_REPOSITORY"

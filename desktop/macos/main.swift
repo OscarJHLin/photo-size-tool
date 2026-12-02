@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 import WebKit
 
 final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
@@ -29,9 +30,11 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         let panel = NSOpenPanel()
+        panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-        panel.begin { completionHandler($0 == .OK ? panel.urls : nil) }
+        panel.allowedContentTypes = [.jpeg, .png, .webP]
+        panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -45,7 +48,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = (suggestedFilename as NSString).lastPathComponent
-        panel.begin { completionHandler($0 == .OK ? panel.url : nil) }
+        panel.allowedContentTypes = [.jpeg]
+        panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.url : nil) }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
