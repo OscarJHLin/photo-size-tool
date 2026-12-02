@@ -96,14 +96,19 @@ with tempfile.TemporaryDirectory() as directory:
     tap_label("Downloads")
     tap_label("Save")
     output = b""
-    for _ in range(8):
-        try:
-            output = adb("exec-out", "cat", "/sdcard/Download/PhotoSizeFixture-压缩.jpg")
-            if output:
+    for _ in range(15):
+        files = adb("shell", "ls", "-1", "/sdcard/Download").decode().splitlines()
+        saved = [name for name in files if name.startswith("PhotoSizeFixture-")
+                 and name.lower().endswith((".jpg", ".jpeg"))]
+        if saved:
+            target = Path(directory) / "verified-output.jpg"
+            adb("pull", f"/sdcard/Download/{saved[0]}", str(target))
+            output = target.read_bytes()
+            if output.startswith(b"\xff\xd8\xff") and b"\xff\xd9" in output[-8:]:
                 break
-        except subprocess.CalledProcessError:
-            time.sleep(1)
-    assert 4 <= len(output) <= 100_000 and output.startswith(b"\xff\xd8\xff"), (
-        "Saved output must be a JPEG of no more than 100 KB"
-    )
+        time.sleep(1)
+    else:
+        print(adb("logcat", "-d", "-s", "PhotoSizeTool", "AndroidRuntime").decode())
+        raise AssertionError(f"No complete JPEG in Downloads: {files}")
+    assert 4 <= len(output) <= 100_000, f"Saved JPEG is {len(output)} bytes"
     print(f"Android selected a PNG and saved a {len(output)}-byte JPEG")

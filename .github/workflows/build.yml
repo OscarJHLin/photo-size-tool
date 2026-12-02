@@ -6,16 +6,18 @@ on:
       release_tag:
         description: 'Optional draft release to receive the verified Windows package'
         type: string
-      windows_only:
-        description: 'Skip Android when only the Windows package changed'
-        type: boolean
-        default: false
+      platform:
+        description: 'Platform to build and check'
+        type: choice
+        options: [all, windows, android]
+        default: all
 
 permissions:
   contents: read
 
 jobs:
   windows:
+    if: inputs.platform != 'android'
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -49,7 +51,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    if: inputs.windows_only != true
+    if: inputs.platform != 'windows'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
