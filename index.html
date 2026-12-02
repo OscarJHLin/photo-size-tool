@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>轻便</title>
+<title>照片压缩</title>
 <style>
   :root {
     color-scheme: light;
@@ -232,7 +232,7 @@
 <main>
   <header class="masthead">
     <div>
-      <h1>轻便</h1>
+      <h1>照片压缩</h1>
       <p class="intro">按文件大小和像素要求导出 JPG</p>
     </div>
     <p class="privacy">本地处理，照片不会上传</p>
@@ -432,6 +432,9 @@ async function compressPhoto(image, { minBytes, maxBytes, width, height, allowRe
           low = quality;
           if (candidate.size >= minBytes) best = candidate;
         }
+        // Eight bisections are sufficient for ordinary ranges; keep the
+        // original precision when no valid candidate has been found yet.
+        if (step === 7 && best) break;
       }
       if (best) return { blob: best, width: outputWidth, height: outputHeight };
       if (!canResize || (outputWidth === 1 && outputHeight === 1) || largest < minBytes) break;

@@ -84,7 +84,9 @@ with tempfile.TemporaryDirectory() as directory:
         "-d", f"file:///sdcard/Download/{FIXTURE}")
     adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
     home = tap_label("选择照片", tries=8)
-    assert any(node.get("text") == "轻便" for node in home), "App must display 轻便"
+    assert any("照片压缩" in (node.get("text"), node.get("content-desc")) for node in home), (
+        "App must display 照片压缩"
+    )
     installed = adb("shell", "dumpsys", "package", PACKAGE).decode()
     assert re.search(r"\bversionCode=2\b", installed) and "versionName=1.0.1" in installed, (
         "Installed Android app must be version 1.0.1 (2)"

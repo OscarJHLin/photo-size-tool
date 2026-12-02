@@ -7,7 +7,7 @@ case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
 if [ -e "$output" ]; then echo "Output already exists: $output" >&2; exit 1; fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/photo-macos.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
-app="$work/轻便.app"
+app="$work/照片压缩.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$root/index.html" "$app/Contents/Resources/index.html"
 for arch in arm64 x86_64; do
@@ -20,8 +20,8 @@ cat > "$app/Contents/Info.plist" <<'EOF'
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>PhotoSizeTool</string>
 <key>CFBundleIdentifier</key><string>com.photosizetool.desktop</string>
-<key>CFBundleName</key><string>轻便</string>
-<key>CFBundleDisplayName</key><string>轻便</string>
+<key>CFBundleName</key><string>照片压缩</string>
+<key>CFBundleDisplayName</key><string>照片压缩</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0.1</string>
 <key>CFBundleVersion</key><string>2</string>
