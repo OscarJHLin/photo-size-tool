@@ -7,13 +7,13 @@ Both builds copy the repository's root `index.html` into the package at build ti
 Requires macOS Command Line Tools (Swift, macOS SDK, codesign, ditto). Run from the repository root:
 
 ```sh
-bash desktop/macos/package.sh /tmp/Qingbian-1.0.1-macOS-universal.zip
+bash desktop/macos/package.sh /tmp/PhotoSizeTool-1.0.1-macOS-universal.zip
 ```
 
 The ZIP contains `照片压缩.app`, with arm64 and x86_64 slices targeting macOS 12 or later. Signing defaults to ad hoc; set `MACOS_SIGNING_IDENTITY` to a codesign identity to sign with it. Ad hoc signing is not notarization and may trigger Gatekeeper on other machines. To check the packaged web view, extract the ZIP and run:
 
 ```sh
-ditto -x -k /tmp/Qingbian-1.0.1-macOS-universal.zip /tmp/photo-macos-check
+ditto -x -k /tmp/PhotoSizeTool-1.0.1-macOS-universal.zip /tmp/photo-macos-check
 /tmp/photo-macos-check/照片压缩.app/Contents/MacOS/PhotoSizeTool --smoke-test
 ```
 
