@@ -6,6 +6,10 @@ on:
       release_tag:
         description: 'Optional draft release to receive the verified Windows package'
         type: string
+      windows_only:
+        description: 'Skip Android when only the Windows package changed'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +49,7 @@ jobs:
           if-no-files-found: error
 
   android:
+    if: inputs.windows_only != true
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -105,4 +110,4 @@ jobs:
           draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')"
           test "$draft" = "$GITHUB_SHA"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name windows-x64
-          gh release upload "$RELEASE_TAG" PhotoSizeTool-1.0.0-Windows-x64.zip --repo "$GITHUB_REPOSITORY"
+          gh release upload "$RELEASE_TAG" PhotoSizeTool-1.0.0-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --clobber
