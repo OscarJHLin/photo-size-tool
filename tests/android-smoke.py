@@ -51,7 +51,8 @@ def tap_label(*labels, tries=5, scroll=False, with_metadata=False):
     expected = {label.casefold() for label in labels}
     found = []
     for _ in range(tries):
-        for node in nodes():
+        screen = nodes()
+        for node in screen:
             captions = [node.get("text", ""), node.get("content-desc", "")]
             found.extend(caption for caption in captions if caption)
             names = [caption.partition(", ")[0] if with_metadata else caption
@@ -66,7 +67,7 @@ def tap_label(*labels, tries=5, scroll=False, with_metadata=False):
                 continue
             print(f"Tap {labels[0]} at {point}", flush=True)
             adb("shell", "input", "tap", *map(str, point))
-            return
+            return screen
         if scroll:
             adb("shell", "input", "swipe", "350", "1130", "350", "340", "300")
         time.sleep(1)
@@ -82,7 +83,12 @@ with tempfile.TemporaryDirectory() as directory:
     adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
         "-d", f"file:///sdcard/Download/{FIXTURE}")
     adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
-    tap_label("选择照片", tries=8)
+    home = tap_label("选择照片", tries=8)
+    assert any(node.get("text") == "轻便" for node in home), "App must display 轻便"
+    installed = adb("shell", "dumpsys", "package", PACKAGE).decode()
+    assert re.search(r"\bversionCode=2\b", installed) and "versionName=1.0.1" in installed, (
+        "Installed Android app must be version 1.0.1 (2)"
+    )
     tap_label("Show roots", "Show root list", "Open navigation drawer")
     tap_label("Downloads")
     tap_label(FIXTURE, with_metadata=True)

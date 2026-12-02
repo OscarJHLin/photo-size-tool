@@ -23,7 +23,7 @@ internal sealed class MainWindow : Form
     public MainWindow(bool smoke)
     {
         this.smoke = smoke;
-        Text = "照片压缩";
+        Text = "轻便";
         Width = 1000;
         Height = 760;
         StartPosition = FormStartPosition.CenterScreen;
@@ -81,8 +81,51 @@ internal sealed class MainWindow : Form
                 if (!e.IsSuccess) { Environment.Exit(1); return; }
                 try
                 {
-                    var result = await core.ExecuteScriptAsync("document.readyState === 'complete' && !!document.getElementById('file') && !!document.getElementById('compress') && typeof compressPhoto === 'function'");
-                    Environment.Exit(result == "true" ? 0 : 1);
+                    if (Text != "轻便") { Environment.Exit(1); return; }
+                    await core.ExecuteScriptAsync("""
+                        (() => {
+                          window.__desktopSmokeResult = 'pending';
+                          (async () => {
+                            if (document.readyState !== 'complete' || document.title !== '轻便' ||
+                                !document.getElementById('file') || !document.getElementById('compress') ||
+                                typeof compressPhoto !== 'function') throw new Error('Page initialization failed');
+                            const source = document.createElement('canvas');
+                            source.width = 16; source.height = 12;
+                            const context = source.getContext('2d');
+                            if (!context) throw new Error('Canvas unavailable');
+                            context.fillStyle = '#2388bb'; context.fillRect(0, 0, 16, 12);
+                            const sourceBlob = await new Promise(resolve => source.toBlob(resolve, 'image/png'));
+                            if (!sourceBlob) throw new Error('Source image encoding failed');
+                            const sourceUrl = URL.createObjectURL(sourceBlob);
+                            let result;
+                            const minBytes = 1, maxBytes = 100000;
+                            try {
+                              const image = new Image();
+                              image.src = sourceUrl;
+                              await image.decode();
+                              result = await compressPhoto(image, { minBytes, maxBytes, width: 8, height: 6, allowResize: false });
+                            } finally {
+                              URL.revokeObjectURL(sourceUrl);
+                            }
+                            const bytes = new Uint8Array(await result.blob.arrayBuffer());
+                            const decoded = await createImageBitmap(result.blob);
+                            const valid = result.blob.type.toLowerCase() === 'image/jpeg' &&
+                              result.blob.size >= minBytes && result.blob.size <= maxBytes &&
+                              bytes.length === result.blob.size && bytes[0] === 0xff && bytes[1] === 0xd8 &&
+                              bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9 &&
+                              result.width === 8 && result.height === 6 && decoded.width === 8 && decoded.height === 6;
+                            decoded.close();
+                            window.__desktopSmokeResult = valid ? 'pass' : 'fail';
+                          })().catch(() => { window.__desktopSmokeResult = 'fail'; });
+                        })();
+                        """);
+                    while (true)
+                    {
+                        await Task.Delay(100);
+                        var result = await core.ExecuteScriptAsync("window.__desktopSmokeResult");
+                        if (result == "\"pass\"") { Environment.Exit(0); return; }
+                        if (result != "\"pending\"") { Environment.Exit(1); return; }
+                    }
                 }
                 catch { Environment.Exit(1); }
             };

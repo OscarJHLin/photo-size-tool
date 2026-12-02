@@ -15,6 +15,9 @@ on:
 permissions:
   contents: read
 
+env:
+  WINDOWS_ARCHIVE: Qingbian-1.0.1-Windows-x64.zip
+
 jobs:
   windows:
     if: inputs.platform != 'android'
@@ -29,14 +32,14 @@ jobs:
           dotnet-version: 10.0.x
       - name: Package Windows x64
         shell: pwsh
-        run: ./desktop/windows/package.ps1 -OutputZip "${{ runner.temp }}/PhotoSizeTool-1.0.0-Windows-x64.zip"
+        run: ./desktop/windows/package.ps1 -OutputZip (Join-Path $env:RUNNER_TEMP $env:WINDOWS_ARCHIVE)
       - name: Launch the packaged app
         shell: pwsh
         run: |
-          $zip = Join-Path $env:RUNNER_TEMP 'PhotoSizeTool-1.0.0-Windows-x64.zip'
+          $zip = Join-Path $env:RUNNER_TEMP $env:WINDOWS_ARCHIVE
           $dir = Join-Path $env:RUNNER_TEMP 'photo-smoke'
           Expand-Archive -LiteralPath $zip -DestinationPath $dir
-          $app = Get-ChildItem -Path $dir -Recurse -Filter '照片压缩.exe' | Select-Object -First 1
+          $app = Get-ChildItem -Path $dir -Recurse -Filter '轻便.exe' | Select-Object -First 1
           if (-not $app) { throw 'Executable missing from the package' }
           $process = Start-Process -FilePath $app.FullName -ArgumentList '--smoke-test' -PassThru
           if (-not $process.WaitForExit(60000)) {
@@ -47,7 +50,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: windows-x64
-          path: ${{ runner.temp }}/PhotoSizeTool-1.0.0-Windows-x64.zip
+          path: ${{ runner.temp }}/${{ env.WINDOWS_ARCHIVE }}
           if-no-files-found: error
 
   android:
@@ -112,4 +115,4 @@ jobs:
           draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')"
           test "$draft" = "$GITHUB_SHA"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name windows-x64
-          gh release upload "$RELEASE_TAG" PhotoSizeTool-1.0.0-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$RELEASE_TAG" "$WINDOWS_ARCHIVE" --repo "$GITHUB_REPOSITORY" --clobber

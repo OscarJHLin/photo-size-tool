@@ -17,7 +17,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         web.uiDelegate = self
         web.navigationDelegate = self
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "照片压缩"
+        window.title = "轻便"
         window.contentView = web
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -54,7 +54,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard smoke else { return }
-        webView.evaluateJavaScript("document.readyState === 'complete' && !!document.getElementById('file') && !!document.getElementById('compress') && typeof compressPhoto === 'function'") { value, error in
+        guard window.title == "轻便" else { exit(1) }
+        webView.evaluateJavaScript("document.title === '轻便' && document.readyState === 'complete' && !!document.getElementById('file') && !!document.getElementById('compress') && typeof compressPhoto === 'function'") { value, error in
             exit(error == nil && (value as? Bool == true) ? 0 : 1)
         }
     }

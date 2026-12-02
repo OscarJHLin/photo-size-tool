@@ -11,7 +11,7 @@ try {
     New-Item -ItemType Directory -Path $publish -Force | Out-Null
     dotnet publish (Join-Path $PSScriptRoot 'PhotoSizeTool.csproj') -c Release -r win-x64 --self-contained true --artifacts-path $artifacts "-p:RestorePackagesPath=$packages" -o $publish
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
-    if (-not (Test-Path -LiteralPath (Join-Path $publish '照片压缩.exe'))) { throw 'Published executable missing' }
+    if (-not (Test-Path -LiteralPath (Join-Path $publish '轻便.exe'))) { throw 'Published executable missing' }
 
     $redistributed = @('microsoft.netcore.app.runtime.win-x64', 'microsoft.windowsdesktop.app.runtime.win-x64', 'microsoft.web.webview2')
     foreach ($package in $redistributed) {

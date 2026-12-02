@@ -132,7 +132,7 @@ public final class MainActivity extends Activity {
         if (name == null) name = "";
         name = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
         name = name.replaceAll("^\\.+", "");
-        if (name.isEmpty()) name = "照片压缩";
+        if (name.isEmpty()) name = "轻便";
         if (name.length() > 120) name = name.substring(0, 120);
         String lower = name.toLowerCase(Locale.ROOT);
         if (!lower.endsWith(".jpg") && !lower.endsWith(".jpeg")) name += ".jpg";
