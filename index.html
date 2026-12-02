@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>照片压缩</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f2f5f7;
+    --surface: #ffffff;
+    --ink: #242e36;
+    --muted: #4b5b67;
+    --line: #ccd4db;
+    --accent: #22547a;
+    --accent-hover: #173d5b;
+    --accent-wash: #e0edf6;
+    --good: #2d6147;
+    --good-wash: #e8f0e8;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 16px;
+    color: var(--ink);
+    background: var(--paper);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; }
+  button, input, a { -webkit-tap-highlight-color: transparent; }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  button, input, a { accent-color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  ::selection { color: var(--ink); background: #c0deef; }
+
+  main { max-width: 1112px; padding: 64px 36px 44px; margin: 0 auto; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 2.75rem; letter-spacing: -.035em; font-weight: 700; line-height: 1.18; }
+  h2 { font-weight: 650; font-size: 1.125rem; }
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 24px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 24px;
+    margin-bottom: 26px;
+  }
+  .intro { margin-top: 10px; color: var(--muted); font-size: .9375rem; }
+  .privacy { display: flex; align-items: center; gap: 7px; flex: none; color: var(--good); font-size: .8125rem; }
+  .privacy::before { content: ""; border-radius: 50%; background: var(--good); width: 6px; height: 6px; }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+
+  .preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 510px;
+    background-color: #e6edf2;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .preview.drag-over { background: var(--accent-wash); border-color: var(--accent); }
+  .empty {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    align-self: stretch;
+    gap: 14px;
+    padding: 22px;
+    min-height: 300px;
+    border: 1px dashed #879da9;
+    border-radius: 10px;
+    text-align: center;
+  }
+  .image-icon {
+    position: relative;
+    width: 45px;
+    height: 38px;
+    margin-bottom: 3px;
+    border: 1.5px solid #456779;
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .image-icon::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    right: 8px;
+    border: 1.5px solid #456779;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .image-icon::after {
+    content: "";
+    position: absolute;
+    left: 5px;
+    bottom: -12px;
+    width: 30px;
+    height: 28px;
+    border: 1.5px solid #456779;
+    border-radius: 5px;
+    transform: rotate(45deg);
+  }
+  .empty p { color: var(--muted); font-size: .8125rem; }
+  .empty .secondary { margin-top: 4px; }
+  .btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    padding: 9px 16px;
+    min-height: 42px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    font-size: .875rem;
+    font-weight: 650;
+    text-decoration: none;
+    transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
+  }
+  .secondary { background: var(--surface); border-color: #9bacb7; color: var(--ink); }
+  .secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .primary { background: var(--accent); color: #ffffff; }
+  .primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .primary:disabled { color: #4b5b67; background: #dde5ea; }
+  button:active:not(:disabled), a.btn:active { transform: translateY(1px); }
+  .has-photo { align-items: stretch; min-height: 0; padding: 0; background: var(--surface); flex-direction: column; }
+  .photo-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 16px;
+  }
+  .photo-bar .secondary { min-height: 36px; flex: none; padding: 6px 12px; }
+  .file-info { min-width: 0; }
+  .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9375rem; font-weight: 650; }
+  .file-info p { color: var(--muted); margin-top: 4px; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+  .photo-frame {
+    display: grid;
+    place-items: center;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    height: 405px;
+    background: #dbe4eb;
+    border-block: 1px solid var(--line);
+    padding: 16px;
+  }
+  .photo-frame img { display: block; max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+  .preview-tabs { display: flex; gap: 6px; align-items: center; padding: 10px 16px; }
+  .preview-tabs button {
+    background: transparent;
+    color: var(--muted);
+    font-weight: 600;
+    min-height: 34px;
+    border: 0;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: .8125rem;
+  }
+  .preview-tabs button:hover { background: var(--paper); }
+  .preview-tabs button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent-hover); }
+  #photo-error { margin-top: 10px; }
+
+  .controls { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .controls > h2 { padding-bottom: 15px; border-bottom: 1px solid var(--line); }
+  #settings { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
+  .rule-block { margin-top: 18px; }
+  .group-title { font-weight: 650; font-size: .875rem; margin-bottom: 9px; }
+  .optional { color: var(--muted); font-weight: 400; font-size: .75rem; margin-left: 5px; }
+  .segmented { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); margin-bottom: 10px; }
+  .segmented label { position: relative; flex: 1; text-align: center; cursor: pointer; }
+  .segmented input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .segmented span { display: block; border: 1px solid transparent; border-radius: 5px; font-size: .8125rem; padding: 6px; }
+  .segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .segmented input:checked + span { background: var(--surface); color: var(--accent-hover); border-color: #9cbbce; font-weight: 650; }
+  .fields { display: flex; gap: 9px; }
+  .field { position: relative; min-width: 0; flex: 1; }
+  .field label { display: block; color: var(--muted); font-size: .8125rem; margin-bottom: 5px; }
+  .field input {
+    display: block;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 36px 8px 10px;
+    border: 1px solid #94a6b4;
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    appearance: textfield;
+  }
+  .field input::-webkit-inner-spin-button, .field input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+  .field input::placeholder { color: var(--muted); }
+  .field input[aria-invalid="true"] { border-color: var(--accent); }
+  .unit { position: absolute; right: 10px; bottom: 12px; color: var(--muted); font-size: .8125rem; pointer-events: none; }
+  .hint { color: var(--muted); font-size: .75rem; line-height: 1.55; margin-top: 7px; }
+  .resize { display: flex; align-items: start; gap: 8px; margin-top: 12px; font-size: .8125rem; cursor: pointer; min-height: 28px; }
+  .resize input { margin: 2px 0 0; width: 16px; height: 16px; flex: none; }
+  .actions { margin-top: 18px; }
+  .actions button, .download { width: 100%; }
+  .status { color: var(--muted); font-size: .8125rem; line-height: 1.55; margin-top: 10px; }
+  .error { color: var(--accent-hover); font-size: .8125rem; line-height: 1.55; overflow-wrap: anywhere; }
+  .result { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .result-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .result-top strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .passed { background: var(--good-wash); color: var(--good); padding: 3px 7px; border-radius: 4px; font-size: .75rem; }
+  .result .download { margin-top: 12px; border-color: #889d8a; color: var(--good); }
+  .result .download:hover { background: var(--good-wash); }
+
+  @media (max-width: 760px) {
+    main { padding: 30px 18px 32px; }
+    .masthead { align-items: start; flex-direction: column; padding-bottom: 17px; margin-bottom: 16px; gap: 9px; }
+    h1 { font-size: 2rem; }
+    .intro { margin-top: 6px; }
+    .workspace { grid-template-columns: minmax(0,1fr); gap: 16px; }
+    .preview { min-height: 210px; padding: 10px; }
+    .preview.has-photo { padding: 0; }
+    .empty { min-height: 185px; padding: 14px; gap: 9px; }
+    .photo-frame { height: min(300px, 72vw); }
+    .controls { padding: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <div>
+      <h1>照片压缩</h1>
+      <p class="intro">按文件大小和像素要求导出 JPG</p>
+    </div>
+    <p class="privacy">本地处理，照片不会上传</p>
+  </header>
+
+  <div class="workspace">
+    <section aria-label="照片预览">
+      <div class="preview" id="preview">
+        <div class="empty" id="empty">
+          <span class="image-icon" aria-hidden="true"></span>
+          <h2>拖入一张照片</h2>
+          <p>支持 JPG、PNG、WebP</p>
+          <button class="btn secondary" id="pick" type="button">选择照片</button>
+        </div>
+        <div class="photo-bar" id="photo-bar" hidden>
+          <div class="file-info">
+            <div class="file-name" id="file-name"></div>
+            <p id="source-meta"></p>
+          </div>
+          <button class="btn secondary" id="replace" type="button">更换照片</button>
+        </div>
+        <div class="photo-frame" id="photo-frame" hidden></div>
+        <div class="preview-tabs" id="preview-tabs" aria-label="切换照片预览" hidden>
+          <button type="button" id="show-source" aria-pressed="true">原图</button>
+          <button type="button" id="show-result" aria-pressed="false">压缩结果</button>
+        </div>
+      </div>
+      <input type="file" id="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+      <p class="error" id="photo-error" role="alert" hidden></p>
+    </section>
+
+    <form class="controls" id="form" novalidate>
+      <h2>输出要求</h2>
+      <fieldset id="settings" aria-label="输出设置">
+        <div class="rule-block">
+          <p class="group-title" id="size-label">文件大小</p>
+          <div class="segmented" role="radiogroup" aria-labelledby="size-label">
+            <label><input type="radio" name="size-mode" value="limit" checked><span>不超过</span></label>
+            <label><input type="radio" name="size-mode" value="range"><span>指定范围</span></label>
+          </div>
+          <div class="fields">
+            <div class="field" id="min-field" hidden>
+              <label for="min-size">下限</label>
+              <input id="min-size" type="number" inputmode="decimal" min=".001" step=".001" value="20" aria-describedby="unit-hint">
+              <span class="unit" aria-hidden="true">KB</span>
+            </div>
+            <div class="field">
+              <label for="max-size">上限</label>
+              <input id="max-size" type="number" inputmode="decimal" min=".001" step=".001" value="100" aria-describedby="unit-hint">
+              <span class="unit" aria-hidden="true">KB</span>
+            </div>
+          </div>
+          <p class="hint" id="unit-hint">1 KB = 1,000 字节</p>
+        </div>
+
+        <div class="rule-block">
+          <p class="group-title">像素尺寸 <span class="optional">选填</span></p>
+          <div class="fields">
+            <div class="field">
+              <label for="width">宽度</label>
+              <input id="width" type="number" inputmode="numeric" min="1" step="1" placeholder="原宽" aria-describedby="dimension-hint">
+              <span class="unit" aria-hidden="true">px</span>
+            </div>
+            <div class="field">
+              <label for="height">高度</label>
+              <input id="height" type="number" inputmode="numeric" min="1" step="1" placeholder="原高" aria-describedby="dimension-hint">
+              <span class="unit" aria-hidden="true">px</span>
+            </div>
+          </div>
+          <p class="hint" id="dimension-hint">填写宽和高后，按目标比例居中裁切</p>
+          <label class="resize" id="resize-option">
+            <input id="allow-resize" type="checkbox">达不到目标时，允许等比例缩小
+          </label>
+        </div>
+        <div class="actions"><button class="btn primary" id="compress" type="submit" disabled>压缩照片</button></div>
+      </fieldset>
+      <p class="status" id="status" role="status" hidden></p>
+      <p class="status error" id="settings-error" role="alert" hidden></p>
+      <div class="result" id="result" role="region" aria-label="压缩结果" hidden>
+        <div class="result-top"><strong id="output-size"></strong><span class="passed" id="result-label">符合要求</span></div>
+        <p class="hint" id="output-details"></p>
+        <a class="btn secondary download" id="download">下载 JPG</a>
+      </div>
+    </form>
+  </div>
+</main>
+<script>
+"use strict";
+
+/*
+ * Bounded, best-effort JPEG search. Dimensions are capped at 16 million
+ * pixels and 8192 per axis. A finite quality/size search cannot guarantee
+ * finding every possible byte size, especially with non-monotonic encoders.
+ * The returned blob is asserted to be JPEG and within the inclusive range.
+ */
+async function compressPhoto(image, { minBytes, maxBytes, width, height, allowResize }) {
+  const MAX_PIXELS = 16000000;
+  const MAX_AXIS = 8192;
+  const QUALITY_STEPS = 16;
+  const SIZE_STEPS = 24;
+
+  function fail(code, message, bytes) {
+    const error = new Error(message);
+    error.code = code;
+    if (Number.isFinite(bytes)) error.bytes = bytes;
+    return error;
+  }
+
+  if (!Number.isSafeInteger(minBytes) || !Number.isSafeInteger(maxBytes) ||
+      minBytes < 0 || maxBytes < minBytes) {
+    throw fail('range', 'Invalid inclusive byte range.');
+  }
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) ||
+      width < 0 || height < 0 || (width === 0) !== (height === 0)) {
+    throw fail('dimensions', 'Width and height must both be positive integers or both zero.');
+  }
+  const sourceWidth = image && image.naturalWidth;
+  const sourceHeight = image && image.naturalHeight;
+  if (!Number.isSafeInteger(sourceWidth) || !Number.isSafeInteger(sourceHeight) ||
+      sourceWidth <= 0 || sourceHeight <= 0) {
+    throw fail('dimensions', 'The decoded image has invalid dimensions.');
+  }
+
+  const fixed = width !== 0;
+  const canResize = !fixed && allowResize === true;
+  let outputWidth = fixed ? width : sourceWidth;
+  let outputHeight = fixed ? height : sourceHeight;
+  function fits(w, h) {
+    return w <= MAX_AXIS && h <= MAX_AXIS && w * h <= MAX_PIXELS;
+  }
+  if (!fits(outputWidth, outputHeight)) {
+    if (!canResize) throw fail('dimensions', 'Requested dimensions exceed canvas allocation limits.');
+    const scale = Math.min(MAX_AXIS / outputWidth, MAX_AXIS / outputHeight,
+      Math.sqrt(MAX_PIXELS / outputWidth / outputHeight));
+    outputWidth = Math.max(1, Math.floor(outputWidth * scale));
+    outputHeight = Math.max(1, Math.floor(outputHeight * scale));
+    if (!fits(outputWidth, outputHeight)) {
+      throw fail('dimensions', 'Image cannot fit within canvas allocation limits.');
+    }
+  }
+
+  let smallest = Infinity;
+  let largest = -Infinity;
+  let canvas;
+  try {
+    canvas = document.createElement('canvas');
+    for (let sizeStep = 0; sizeStep < SIZE_STEPS; sizeStep++) {
+      canvas.width = outputWidth;
+      canvas.height = outputHeight;
+      if (canvas.width !== outputWidth || canvas.height !== outputHeight) {
+        throw fail('encode', 'Canvas allocation failed.');
+      }
+      const context = canvas.getContext('2d');
+      if (!context) throw fail('encode', 'Canvas 2D context is unavailable.');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, outputWidth, outputHeight);
+      if (fixed) {
+        const cropScale = Math.max(outputWidth / sourceWidth, outputHeight / sourceHeight);
+        const cropWidth = outputWidth / cropScale;
+        const cropHeight = outputHeight / cropScale;
+        context.drawImage(image, (sourceWidth - cropWidth) / 2, (sourceHeight - cropHeight) / 2,
+          cropWidth, cropHeight, 0, 0, outputWidth, outputHeight);
+      } else {
+        context.drawImage(image, 0, 0, outputWidth, outputHeight);
+      }
+
+      let sizeSmallest = Infinity;
+      async function sample(quality) {
+        const blob = await new Promise((resolve, reject) => {
+          try { canvas.toBlob(resolve, 'image/jpeg', quality); } catch (error) { reject(error); }
+        });
+        if (!blob || blob.type.toLowerCase() !== 'image/jpeg' || !Number.isFinite(blob.size)) {
+          throw fail('encode', 'Canvas did not produce a JPEG blob.');
+        }
+        smallest = Math.min(smallest, blob.size);
+        largest = Math.max(largest, blob.size);
+        sizeSmallest = Math.min(sizeSmallest, blob.size);
+        return blob;
+      }
+
+      const fullQuality = await sample(1);
+      if (fullQuality.size >= minBytes && fullQuality.size <= maxBytes) {
+        return { blob: fullQuality, width: outputWidth, height: outputHeight };
+      }
+      const lowestQuality = await sample(0);
+      let best = lowestQuality.size >= minBytes && lowestQuality.size <= maxBytes
+        ? lowestQuality
+        : null;
+      let low = 0;
+      let high = 1;
+      for (let step = 0; step < QUALITY_STEPS; step++) {
+        const quality = (low + high) / 2;
+        const candidate = await sample(quality);
+        if (candidate.size > maxBytes) {
+          high = quality;
+        } else {
+          low = quality;
+          if (candidate.size >= minBytes) best = candidate;
+        }
+      }
+      if (best) return { blob: best, width: outputWidth, height: outputHeight };
+      if (!canResize || (outputWidth === 1 && outputHeight === 1) || largest < minBytes) break;
+      // Shrink even when the current quality samples straddle the target: the
+      // encoder can skip byte sizes at one resolution but hit them at another.
+      const ratio = sizeSmallest > maxBytes && maxBytes > 0
+        ? Math.min(0.9, Math.max(0.5, Math.sqrt(maxBytes / sizeSmallest) * 0.95))
+        : 0.8;
+      let nextWidth = Math.max(1, Math.floor(outputWidth * ratio));
+      let nextHeight = Math.max(1, Math.floor(outputHeight * ratio));
+      if (nextWidth === outputWidth && nextHeight === outputHeight) break;
+      outputWidth = nextWidth;
+      outputHeight = nextHeight;
+    }
+  } catch (error) {
+    if (error && error.code) throw error;
+    throw fail('encode', 'JPEG encoding or canvas operation failed.');
+  } finally {
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+  if (smallest > maxBytes) throw fail('too-large', 'No sampled JPEG fit the upper byte limit.', smallest);
+  if (largest < minBytes) throw fail('too-small', 'No sampled JPEG reached the lower byte limit.', largest);
+  throw fail('range', 'No sampled JPEG fell within the requested byte range.', smallest);
+}
+</script>
+<script>
+"use strict";
+
+const byId = id => document.getElementById(id);
+const photoInput = byId("file");
+const pickButton = byId("pick");
+const replaceButton = byId("replace");
+const compressButton = byId("compress");
+const form = byId("form");
+const settings = byId("settings");
+const preview = byId("preview");
+const photoFrame = byId("photo-frame");
+const photo = new Image();
+const showSource = byId("show-source");
+const showResult = byId("show-result");
+const photoError = byId("photo-error");
+const settingsError = byId("settings-error");
+const progress = byId("status");
+const minimum = byId("min-size");
+const maximum = byId("max-size");
+const widthField = byId("width");
+const heightField = byId("height");
+const allowResize = byId("allow-resize");
+const download = byId("download");
+const numberFormat = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 3 });
+
+let source = null;
+let resultUrl = null;
+let resultBlob = null;
+let loadVersion = 0;
+let loading = false;
+let busy = false;
+let saving = false;
+const nativeSave = window.PhotoSizeAndroid;
+if (nativeSave) download.textContent = "保存 JPG";
+
+function setMessage(element, message = "") {
+  element.hidden = !message;
+  element.textContent = message;
+}
+
+function formatSize(bytes) {
+  return numberFormat.format(bytes / 1000) + " KB";
+}
+
+function isRange() {
+  return form.elements["size-mode"].value === "range";
+}
+
+function switchPreview(toResult) {
+  if (!source) return;
+  photo.src = toResult ? resultUrl : source.url;
+  photo.alt = toResult ? "压缩后的照片预览" : "原图预览";
+  showSource.setAttribute("aria-pressed", String(!toResult));
+  showResult.setAttribute("aria-pressed", String(toResult));
+}
+
+function clearResult() {
+  if (!resultUrl) return;
+  switchPreview(false);
+  URL.revokeObjectURL(resultUrl);
+  resultUrl = null;
+  resultBlob = null;
+  byId("preview-tabs").hidden = true;
+  byId("result").hidden = true;
+  download.removeAttribute("href");
+}
+
+function updateControls() {
+  compressButton.disabled = busy || loading || !source;
+  settings.disabled = busy;
+  pickButton.disabled = busy;
+  replaceButton.disabled = busy;
+  form.setAttribute("aria-busy", String(busy));
+  byId("min-field").hidden = !isRange();
+  byId("resize-option").hidden = Boolean(widthField.value || heightField.value);
+}
+
+async function loadPhoto(file) {
+  if (!file || busy) return;
+  const version = ++loadVersion;
+  clearResult();
+  setMessage(settingsError);
+  setMessage(photoError);
+
+  if (!/\.(jpe?g|png|webp)$/i.test(file.name) && !/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+    loading = false;
+    updateControls();
+    setMessage(photoError, "请选择 JPG、PNG 或 WebP 照片。");
+    return;
+  }
+
+  loading = true;
+  updateControls();
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = url;
+    });
+    if (version !== loadVersion) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    if (source) URL.revokeObjectURL(source.url);
+    source = { file, url, image };
+    byId("file-name").textContent = file.name;
+    byId("source-meta").textContent = formatSize(file.size) + " · " + image.naturalWidth + " × " + image.naturalHeight + " px";
+    const focusWasOnPicker = document.activeElement === pickButton;
+    byId("empty").hidden = true;
+    byId("photo-bar").hidden = false;
+    photoFrame.append(photo);
+    photoFrame.hidden = false;
+    preview.classList.add("has-photo");
+    switchPreview(false);
+    if (focusWasOnPicker) replaceButton.focus();
+  } catch {
+    URL.revokeObjectURL(url);
+    if (version === loadVersion) setMessage(photoError, "这张照片无法打开。请换一张，或用图片软件重新导出后再试。");
+  } finally {
+    if (version === loadVersion) {
+      loading = false;
+      updateControls();
+    }
+  }
+}
+
+function fieldError(field, message) {
+  field.setAttribute("aria-invalid", "true");
+  setMessage(settingsError, message);
+  field.focus();
+  return null;
+}
+
+function readSettings() {
+  const maxBytes = Math.round(maximum.valueAsNumber * 1000);
+  const minBytes = isRange() ? Math.round(minimum.valueAsNumber * 1000) : 0;
+  if (maximum.validity.stepMismatch) return fieldError(maximum, "上限最多填写三位小数。");
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) {
+    return fieldError(maximum, "上限至少需要 0.001 KB。");
+  }
+  if (isRange() && minimum.validity.stepMismatch) return fieldError(minimum, "下限最多填写三位小数。");
+  if (isRange() && (!Number.isSafeInteger(minBytes) || minBytes < 1 || minBytes >= maxBytes)) {
+    return fieldError(minimum, "请填写大于 0 且小于上限的下限。");
+  }
+
+  const hasWidth = widthField.value !== "" || widthField.validity.badInput;
+  const hasHeight = heightField.value !== "" || heightField.validity.badInput;
+  const width = hasWidth ? widthField.valueAsNumber : 0;
+  const height = hasHeight ? heightField.valueAsNumber : 0;
+  if ((hasWidth || hasHeight) && (!Number.isSafeInteger(width) || width < 1)) {
+    return fieldError(widthField, "请填写正整数宽度。宽度和高度需要一起填写。");
+  }
+  if ((hasWidth || hasHeight) && (!Number.isSafeInteger(height) || height < 1)) {
+    return fieldError(heightField, "请填写正整数高度。宽度和高度需要一起填写。");
+  }
+  return { minBytes, maxBytes, width, height, allowResize: !width && allowResize.checked };
+}
+
+async function exportPhoto(current, options) {
+  const { file, image } = current;
+  if (!options.width && file.size >= options.minBytes && file.size <= options.maxBytes &&
+      (file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name))) {
+    const signature = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+    if (signature[0] === 255 && signature[1] === 216 && signature[2] === 255) {
+      return {
+        blob: file, width: image.naturalWidth, height: image.naturalHeight, reused: true
+      };
+    }
+  }
+  return compressPhoto(image, options);
+}
+
+function showCompressionError(error, options) {
+  const observed = Number.isSafeInteger(error.bytes) ? "本次试出的大小为 " + formatSize(error.bytes) + "。" : "";
+  const retrySize = options.width ? "请提高体积上限，或调整宽高。" : "请提高体积上限，或允许等比例缩小。";
+  const messages = {
+    "too-large": "在当前尺寸下压不到目标大小。" + observed + (options.allowResize ? "请提高体积上限。" : retrySize),
+    "too-small": "输出文件小于你设定的下限。" + observed + "请降低下限，或切换为「不超过」。",
+    "range": "当前设置下没找到落在指定范围内的结果。请放宽文件大小范围。",
+    "dimensions": options.width ? "指定的像素尺寸过大，请减小宽高。" : "原图尺寸超出处理范围，请允许等比例缩小。",
+    "encode": "浏览器未能导出 JPG。请减小像素尺寸，或换一张照片。"
+  };
+  setMessage(settingsError, messages[error.code] || messages.encode);
+}
+
+pickButton.addEventListener("click", () => photoInput.click());
+replaceButton.addEventListener("click", () => photoInput.click());
+photoInput.addEventListener("change", () => {
+  const file = photoInput.files[0];
+  photoInput.value = "";
+  loadPhoto(file);
+});
+
+for (const eventName of ["dragenter", "dragover"]) {
+  preview.addEventListener(eventName, event => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = busy ? "none" : "copy";
+    if (!busy) preview.classList.add("drag-over");
+  });
+}
+preview.addEventListener("dragleave", event => {
+  if (!preview.contains(event.relatedTarget)) preview.classList.remove("drag-over");
+});
+preview.addEventListener("drop", event => {
+  event.preventDefault();
+  preview.classList.remove("drag-over");
+  if (busy) return;
+  const files = event.dataTransfer.files;
+  if (files.length > 1) {
+    setMessage(photoError, "一次处理一张照片。请只拖入一张。");
+    return;
+  }
+  loadPhoto(files[0]);
+});
+
+showSource.addEventListener("click", () => switchPreview(false));
+showResult.addEventListener("click", () => switchPreview(true));
+
+download.addEventListener("click", async event => {
+  if (!nativeSave) return;
+  event.preventDefault();
+  if (!resultBlob || saving) return;
+
+  const blob = resultBlob;
+  const filename = download.download;
+  saving = true;
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    nativeSave.saveJpeg(filename, dataUrl.slice(dataUrl.indexOf(",") + 1));
+  } catch {
+    setMessage(settingsError, "无法保存这张照片，请重新压缩后再试。");
+  } finally {
+    saving = false;
+  }
+});
+
+form.addEventListener("input", () => {
+  for (const field of [minimum, maximum, widthField, heightField]) field.removeAttribute("aria-invalid");
+  clearResult();
+  setMessage(settingsError);
+  updateControls();
+});
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!source || busy || loading) return;
+  setMessage(settingsError);
+  const options = readSettings();
+  if (!options) return;
+
+  clearResult();
+  busy = true;
+  updateControls();
+  setMessage(progress, "正在压缩照片…");
+
+  try {
+    const { blob, width, height, reused } = await exportPhoto(source, options);
+    resultUrl = URL.createObjectURL(blob);
+    resultBlob = blob;
+    byId("output-size").textContent = formatSize(blob.size);
+    byId("output-details").textContent = width + " × " + height + " px · JPG";
+    byId("result-label").textContent = reused ? "原图已符合要求" : "符合要求";
+    download.href = resultUrl;
+    download.download = source.file.name.replace(/\.[^.]+$/, "") + "-压缩.jpg";
+    byId("result").hidden = false;
+    byId("preview-tabs").hidden = Boolean(reused);
+    if (!reused) switchPreview(true);
+    setMessage(progress);
+    download.focus({ preventScroll: true });
+  } catch (error) {
+    setMessage(progress);
+    showCompressionError(error, options);
+  } finally {
+    busy = false;
+    updateControls();
+  }
+});
+</script>
+</body>
+</html>
